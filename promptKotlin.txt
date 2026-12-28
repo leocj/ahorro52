@@ -1,0 +1,20 @@
+Actúa como un desarrollador Android senior especialista en Kotlin y Jetpack Compose con arquitectura MVVM. Quiero que construyas una app nativa para Android llamada "Ahorro Gauss 52" para un reto de ahorro de 52 semanas empezando en 1 [indica tu moneda, ej. CLP, USD, VES], lista para compilar e instalar vía APK/Android Studio.
+
+Requisitos funcionales:
+1. Aviso matemático inicial: tarjeta breve explicando por qué duplicar cada semana en progresión geométrica pura (1, 2, 4, 8...) es inviable en 52 semanas, con alternativas realistas.
+2. Modos de ahorro seleccionables (calculados dinámicamente desde un monto base editable, por defecto 1):
+   - Gauss clásico (1 a 52, total base 1.378).
+   - Duplicación por ciclos cortos (bloques de 1 a 128 cada 8 semanas con tope, total base 1.545).
+   - Gauss trimestral (4 ciclos de 1 a 13, total base 364).
+3. Personalización y progreso: selector de moneda, monto base, fecha de inicio opcional y barra de progreso (semanas completadas y acumulado vs. meta).
+4. Dos pantallas en navegación inferior (NavigationBar):
+   - Lista de las 52 semanas con Switch/Checkbox para marcar aportes y ver acumulado.
+   - Pares de Gauss (emparejar semana baja + semana alta, ej. 1+52, 2+51).
+5. Recordatorios locales: programación de notificación semanal recurrente con WorkManager o AlarmManager (respetando permisos de Android 13+).
+6. Persistencia offline-first y exportación: Room o DataStore para guardar estado, botón de reiniciar y compartir/exportar el plan en CSV mediante FileProvider / Intent.ACTION_SEND.
+7. UI/UX: Material 3, soporte claro/oscuro, diseño limpio tipo fintech en tonos esmeralda y pizarra.
+
+Entrégame:
+- Estructura de paquetes y archivos del proyecto (incluyendo dependencias clave de Gradle).
+- Código completo de modelo, cálculo, ViewModel, almacenamiento, notificaciones y vistas Compose.
+- Pasos para abrir en Android Studio, generar el APK e instalarlo en el móvil.
