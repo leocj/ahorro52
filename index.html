@@ -49,24 +49,26 @@
         </section>
 
         <section id="challenge" class="challenge-screen hidden">
-            <div class="progress-bar">
-              <div class="progress-fill" style="width: 0%"></div>
-              <span class="progress-text">0%</span>
-            </div>
-            <p class="progress-desc">Semanas completadas: <span id="weeks-completed">0</span> de 52</p>
-            
-            <div class="tabs">
-              <button class="tab active" data-tab="list">Lista de semanas</button>
-              <button class="tab" data-tab="pairs">Pares de Gauss</button>
-            </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width: 0%"></div>
+            <span class="progress-text">0%</span>
+          </div>
+          <p class="progress-desc">Semanas completadas: <span id="weeks-completed">0</span> de 52</p>
+          <p class="saved-amount" style="margin-top: 8px; font-size: 0.875rem; color: var(--color-text-secondary);">
+            Ahorrado: $<span id="total-amount">0</span> <span id="currency-label">CLP</span>
+          </p>
 
-            <div class="tab-content active" id="tab-list">
-              <div class="weeks-list" id="weeks-list"></div>
-            </div>
+          <div class="tabs">
+            <button class="tab active" data-tab="list">Lista de semanas</button>
+            <button class="tab" data-tab="pairs">Pares de Gauss</button>
+          </div>
 
-            <div class="tab-content" id="tab-pairs">
-              <div class="pairs-grid" id="pairs-grid"></div>
-            </div>
+          <div class="tab-content active" id="tab-list">
+            <div class="weeks-list" id="weeks-list"></div>
+          </div>
+
+          <div class="tab-content" id="tab-pairs">
+            <div class="pairs-grid" id="pairs-grid"></div>
           </div>
         </section>
       </main>
