@@ -29,7 +29,7 @@ let weeksData = initialWeeks.map((amount, i) => ({
   amount
 }));
 
-const pairsData = computePairs(weeksData);
+let pairsData = computePairs(weeksData);
 
 function createShortCycles() {
   const weeks = [];
@@ -67,9 +67,9 @@ function computePairs(data) {
   const pairs = [];
   for (let i = 0; i < data.length / 2; i++) {
     pairs.push({
-      low: { week: i + 1, amount: data[i] },
-      high: { week: data.length - i, amount: data[data.length - 1 - i] },
-      sum: data[i] + data[data.length - 1 - i],
+      low: { week: i + 1, amount: data[i].amount },
+      high: { week: data.length - i, amount: data[data.length - 1 - i].amount },
+      sum: data[i].amount + data[data.length - 1 - i].amount,
       contributedLow: false,
       contributedHigh: false
     });
@@ -79,6 +79,8 @@ function computePairs(data) {
 
 function renderMathWarning() {
   const setup = document.getElementById('setup');
+  if (!setup) return;
+
   let warning = document.getElementById('math-warning');
   if (!warning) {
     warning = document.createElement('div');
@@ -91,12 +93,15 @@ function renderMathWarning() {
       </div>
     `;
     setup.insertBefore(warning, setup.firstChild);
-    document.getElementById('close-warning').addEventListener('click', () => warning.remove());
+    const closeBtn = document.getElementById('close-warning');
+    if (closeBtn) closeBtn.addEventListener('click', () => warning.remove());
   }
 }
 
 function renderWeeks() {
   const container = document.getElementById('weeks-list');
+  if (!container) return;
+
   container.innerHTML = '';
   weeksData.forEach((w, i) => {
     const el = document.createElement('div');
@@ -117,8 +122,10 @@ function attachWeekCheckboxes() {
   const checkboxes = document.querySelectorAll('.week-checkbox');
   checkboxes.forEach(cb => {
     cb.addEventListener('change', (e) => {
-      const idx = parseInt(e.target.dataset.index);
+      const idx = parseInt(e.target.dataset.index, 10);
+      if (Number.isNaN(idx) || !weeksData[idx]) return;
       weeksData[idx].contributed = e.target.checked;
+      saveToLocalStorage();
       updateProgress();
       renderWeeks();
       renderPairs();
@@ -128,14 +135,28 @@ function attachWeekCheckboxes() {
 
 function renderPairs() {
   const container = document.getElementById('pairs-grid');
+  if (!container) return;
+
   container.innerHTML = '';
+
+  if (!pairsData || pairsData.length === 0) {
+    container.innerHTML = '<div style="padding: 20px; color: var(--color-text-secondary);">No hay datos de pares disponibles</div>';
+    return;
+  }
+
   pairsData.forEach((p, i) => {
-    const contributed = weeksData[p.low.week - 1].contributed && weeksData[p.high.week - 1].contributed;
+    const lowWeek = p.low && p.low.week ? p.low.week : i + 1;
+    const highWeek = p.high && p.high.week ? p.high.week : (pairsData.length - i);
+    const lowContributed = p.low && weeksData[p.low.week - 1] ? weeksData[p.low.week - 1].contributed : false;
+    const highContributed = p.high && weeksData[p.high.week - 1] ? weeksData[p.high.week - 1].contributed : false;
+    const contributed = lowContributed && highContributed;
+    const pairSum = p.sum !== undefined && p.sum !== null ? p.sum : (lowWeek + highWeek);
+
     const el = document.createElement('div');
     el.className = `pair-badge ${contributed ? 'completed' : ''}`;
     el.innerHTML = `
-      <span> ${p.low.week}+${p.high.week} </span>
-      <span>$${p.sum.toLocaleString()}</span>
+      <span> ${lowWeek}+${highWeek} </span>
+      <span>$${Number(pairSum).toLocaleString()}</span>
     `;
     container.appendChild(el);
   });
@@ -146,21 +167,40 @@ function updateProgress() {
   const totalAmount = weeksData.filter(w => w.contributed).reduce((sum, w) => sum + w.amount, 0);
   const percent = (completed / 52) * 100;
 
-  document.getElementById('weeks-completed').textContent = completed;
-  document.querySelector('.progress-fill').style.width = `${percent}%`;
-  document.querySelector('.progress-text').textContent = `${Math.round(percent)}%`;
+  const weeksEl = document.getElementById('weeks-completed');
+  if (weeksEl) weeksEl.textContent = completed;
+
+  const fillEl = document.querySelector('.progress-fill');
+  if (fillEl) fillEl.style.width = `${percent}%`;
+
+  const textEl = document.querySelector('.progress-text');
+  if (textEl) textEl.textContent = `${Math.round(percent)}%`;
+
+  const totalEl = document.getElementById('total-amount');
+  if (totalEl) totalEl.textContent = totalAmount.toLocaleString();
+
+  const currencyEl = document.getElementById('currency-label');
+  if (currencyEl) {
+    currencyEl.textContent = CURRENCY_LABELS[state.currency] || 'CLP';
+  }
 }
 
 function loadFromLocalStorage() {
   const stored = localStorage.getItem('ahorro-gauss-52-v1');
-  if (stored) {
+  if (!stored) return;
+
+  try {
     const parsed = JSON.parse(stored);
-    state = { ...state, ...parsed.state };
+    state = { ...state, ...(parsed.state || {}) };
     weeksData = parsed.weeksData || weeksData;
     pairsData = parsed.pairsData || pairsData;
-    document.body.setAttribute('data-theme', state.theme);
-    document.getElementById('theme-toggle').textContent = state.theme === 'dark' ? '☀️' : '🌙';
+  } catch (err) {
+    console.warn('No se pudo leer localStorage, usando estado por defecto:', err);
   }
+
+  document.body.setAttribute('data-theme', state.theme);
+  const themeBtn = document.getElementById('theme-toggle');
+  if (themeBtn) themeBtn.textContent = state.theme === 'dark' ? '☀️' : '🌙';
 }
 
 function saveToLocalStorage() {
@@ -194,77 +234,109 @@ function exportICS() {
 }
 
 function resetChallenge() {
-  if (confirm('¿Reiniciar el reto? Se perderán los progreso guardado.')) {
-    weeksData.forEach(w => { w.contributed = false; });
-    saveToLocalStorage();
-    updateProgress();
-    renderWeeks();
-    renderPairs();
-  }
+  if (!confirm('¿Reiniciar el reto? Se borrarán todos los datos y volverás a la configuración.')) return;
+  localStorage.removeItem('ahorro-gauss-52-v1');
+  location.reload();
 }
 
 function toggleTheme() {
   state.theme = state.theme === 'dark' ? 'light' : 'dark';
   document.body.setAttribute('data-theme', state.theme);
-  document.getElementById('theme-toggle').textContent = state.theme === 'dark' ? '☀️' : '🌙';
+  const themeBtn = document.getElementById('theme-toggle');
+  if (themeBtn) themeBtn.textContent = state.theme === 'dark' ? '☀️' : '🌙';
   saveToLocalStorage();
 }
 
-function initEventListeners() {
+function initSetupListeners() {
   renderMathWarning();
 
-  document.getElementById('start-challenge').addEventListener('click', () => {
-    const currency = document.getElementById('currency').value;
-    const baseAmount = parseInt(document.getElementById('base-amount').value) || 1;
-    const startDate = document.getElementById('start-date').value;
+  const startBtn = document.getElementById('start-challenge');
+  if (!startBtn) {
+    console.error('❌ No se encontró el botón start-challenge');
+    return;
+  }
 
-    state = {
-      progression: 'classic',
-      baseAmount,
-      currency,
-      startDate: startDate || null,
-      completedWeeks: new Set(),
-      theme: 'dark',
-      dataVersion: 'v1'
-    };
+  startBtn.addEventListener('click', () => {
+    try {
+      const currencyEl = document.getElementById('currency');
+      const baseAmountEl = document.getElementById('base-amount');
+      const startDateEl = document.getElementById('start-date');
 
-    weeksData = weeksForProgression('classic', baseAmount).map((amount, i) => ({
-      week: i + 1,
-      contributed: false,
-      amount
-    }));
+      if (!currencyEl || !baseAmountEl) {
+        console.error('❌ Elementos de formulario no encontrados');
+        return;
+      }
 
-    pairsData = computePairs(weeksData);
-    saveToLocalStorage();
+      const currency = currencyEl.value;
+      const baseAmount = parseInt(baseAmountEl.value, 10) || 1;
+      const startDate = startDateEl ? startDateEl.value : '';
 
-    document.getElementById('setup').classList.add('hidden');
-    document.getElementById('challenge').classList.remove('hidden');
-    updateProgress();
-    renderWeeks();
-    renderPairs();
+      state = {
+        progression: 'classic',
+        baseAmount,
+        currency,
+        startDate: startDate || null,
+        completedWeeks: new Set(),
+        theme: state.theme || 'dark',
+        dataVersion: 'v1'
+      };
+
+      weeksData = weeksForProgression('classic', baseAmount).map((amount, i) => ({
+        week: i + 1,
+        contributed: false,
+        amount
+      }));
+
+      pairsData = computePairs(weeksData);
+      saveToLocalStorage();
+
+      const setupScreen = document.getElementById('setup');
+      const challengeScreen = document.getElementById('challenge');
+
+      if (setupScreen) setupScreen.classList.add('hidden');
+      if (challengeScreen) challengeScreen.classList.remove('hidden');
+
+      renderWeeks();
+      updateProgress();
+      renderPairs();
+
+      setTimeout(initChallengeListeners, 10);
+    } catch (error) {
+      console.error('❌ Error al iniciar el reto:', error);
+    }
   });
+}
 
-  document.querySelectorAll('.tab').forEach(tab => {
+function initChallengeListeners() {
+  const tabs = document.querySelectorAll('.tab');
+  tabs.forEach(tab => {
     tab.addEventListener('click', () => {
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
       tab.classList.add('active');
-      document.getElementById(`tab-${tab.dataset.tab}`).classList.add('active');
+      const target = document.getElementById(`tab-${tab.dataset.tab}`);
+      if (target) target.classList.add('active');
     });
   });
 
-  document.getElementById('export-csv').addEventListener('click', exportCSV);
-  document.getElementById('export-ics').addEventListener('click', exportICS);
-  document.getElementById('reset-btn').addEventListener('click', resetChallenge);
-  document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+  const exportBtn = document.getElementById('export-csv');
+  if (exportBtn) exportBtn.addEventListener('click', exportCSV);
+
+  const icsBtn = document.getElementById('export-ics');
+  if (icsBtn) icsBtn.addEventListener('click', exportICS);
+
+  const resetBtn = document.getElementById('reset-btn');
+  if (resetBtn) resetBtn.addEventListener('click', resetChallenge);
+
+  const themeBtn = document.getElementById('theme-toggle');
+  if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
 }
 
 function exportCSV() {
   const rows = weeksData.map(w => ({
     semana: w.week,
     monto: w.amount,
-    contribuido: w.contributed ? 'Sí' : 'No',
-    fecha: ''
+    contribuido: w.contributed ? 'Sí' : 'No'
   }));
 
   const csv = [
@@ -282,5 +354,5 @@ function exportCSV() {
 // Initialize
 document.addEventListener('DOMContentLoaded', () => {
   loadFromLocalStorage();
-  initEventListeners();
+  initSetupListeners();
 });
